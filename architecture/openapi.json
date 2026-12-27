@@ -1,0 +1,749 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Live News Scheduler",
+    "version": "0.1.0",
+    "description": "Proposed read-only API for one private dashboard. All times use ISO 8601 in UTC. Render in India time. The secure proxy authenticates all production routes."
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "reader": []
+    }
+  ],
+  "paths": {
+    "/status": {
+      "get": {
+        "operationId": "getStatus",
+        "summary": "Read refresh status",
+        "description": "Null attempt and publish fields before initial collection. Published includes ok or partial batches. A failed job preserves the last published ID. Overdue means the last expected slot remains unfinished after five minutes.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "private, no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "500": {
+            "$ref": "#/components/responses/Http500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      }
+    },
+    "/stories": {
+      "get": {
+        "operationId": "listStories",
+        "summary": "Read a page of fresh stories",
+        "description": "Return one current card per story for eventAt <= asOf < expiresAt. Both counts respect search, category and source before paging. Latest includes only the last published batch. Empty batches return zero latest items, never a fallback to day. Order by eventAt then editionId, descending.",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "description": "Latest published batch or all current stories.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "latest",
+                "day"
+              ],
+              "default": "latest"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "One topic. Omit for all.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "saas",
+                "software",
+                "ai",
+                "cloud",
+                "incident"
+              ]
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "description": "Identifier from the sources list.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{1,64}$"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Literal case-insensitive substring of headline or summary.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Opaque continuation token. Reuse the same filters.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feed"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "private, no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Http500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      }
+    },
+    "/sources": {
+      "get": {
+        "operationId": "listSources",
+        "summary": "List active publishers",
+        "description": "Enabled sources for the filter, including temporarily unavailable sources. Omit credentials and configuration.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceList"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "private, no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "500": {
+            "$ref": "#/components/responses/Http500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      }
+    },
+    "/runs": {
+      "get": {
+        "operationId": "listRuns",
+        "summary": "Read recent scheduler activity",
+        "description": "Most recent scheduled slot first. Return aggregate counts without internal errors, URLs or credentials.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Number of recent slots.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 35,
+              "default": 7
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunList"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "private, no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "500": {
+            "$ref": "#/components/responses/Http500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "reader": {
+        "type": "http",
+        "scheme": "basic",
+        "description": "Production only over HTTPS. Local development is bound to loopback."
+      }
+    },
+    "schemas": {
+      "Card": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storyId",
+          "editionId",
+          "runId",
+          "headline",
+          "summary",
+          "url",
+          "sourceId",
+          "publisher",
+          "category",
+          "kind",
+          "change",
+          "publishedAt",
+          "eventAt",
+          "expiresAt",
+          "incidentState",
+          "affectedService",
+          "region"
+        ],
+        "properties": {
+          "storyId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "editionId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "runId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "headline": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://"
+          },
+          "sourceId": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,64}$"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "saas",
+              "software",
+              "ai",
+              "cloud",
+              "incident"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "report",
+              "forecast",
+              "announcement",
+              "release",
+              "incident"
+            ]
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "new",
+              "update"
+            ]
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "eventAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "incidentState": {
+            "type": "string",
+            "nullable": true
+          },
+          "affectedService": {
+            "type": "string",
+            "nullable": true
+          },
+          "region": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "Feed": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "view",
+          "asOf",
+          "batchId",
+          "latestCount",
+          "dayCount",
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "latest",
+              "day"
+            ]
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "batchId": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true
+          },
+          "latestCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dayCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Card"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "Status": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "serverTime",
+          "timeZone",
+          "nextCheckAt",
+          "lastAttemptId",
+          "lastAttemptState",
+          "lastAttemptAt",
+          "lastPublishedId",
+          "lastPublishedAt",
+          "lastFullSuccessAt",
+          "enabledSources",
+          "checkedSources",
+          "failedSources",
+          "degradedSources",
+          "overdue"
+        ],
+        "properties": {
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string",
+            "enum": [
+              "Asia/Kolkata"
+            ]
+          },
+          "nextCheckAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastAttemptId": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true
+          },
+          "lastAttemptState": {
+            "type": "string",
+            "enum": [
+              "running",
+              "ok",
+              "partial",
+              "failed"
+            ],
+            "nullable": true
+          },
+          "lastAttemptAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastPublishedId": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true
+          },
+          "lastPublishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastFullSuccessAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "enabledSources": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "checkedSources": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failedSources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{1,64}$"
+            }
+          },
+          "degradedSources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{1,64}$"
+            }
+          },
+          "overdue": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Source": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "publisher",
+          "kind",
+          "lastOkAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,64}$"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "rss",
+              "atom",
+              "github",
+              "status"
+            ]
+          },
+          "lastOkAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "SourceList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            }
+          }
+        }
+      },
+      "Run": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "scheduledAt",
+          "startedAt",
+          "finishedAt",
+          "state",
+          "attempt",
+          "added",
+          "updated",
+          "failedSources",
+          "degradedSources"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "ok",
+              "partial",
+              "failed"
+            ]
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "added": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updated": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failedSources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{1,64}$"
+            }
+          },
+          "degradedSources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{1,64}$"
+            }
+          }
+        }
+      },
+      "RunList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Run"
+            }
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message",
+          "requestId"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "BAD_QUERY",
+              "STALE_CURSOR",
+              "UNAVAILABLE",
+              "INTERNAL"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "responses": {
+      "Http400": {
+        "description": "Invalid filter, limit or cursor",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Http401": {
+        "description": "Authentication required by the HTTPS proxy. Body is proxy-defined.",
+        "headers": {
+          "WWW-Authenticate": {
+            "schema": {
+              "type": "string"
+            },
+            "description": "Basic authentication challenge"
+          }
+        }
+      },
+      "Http409": {
+        "description": "A newer batch exists. Reload the first page.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Http500": {
+        "description": "Unexpected application error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Http503": {
+        "description": "The database is unavailable",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    }
+  }
+}
